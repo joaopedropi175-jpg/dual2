@@ -1,0 +1,68 @@
+{
+  "entities": {
+    "Vehicle": {
+      "title": "Vehicle",
+      "description": "A car or motorcycle in the inventory or pending approval",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["car", "motorcycle"] },
+        "brand": { "type": "string" },
+        "model": { "type": "string" },
+        "year": { "type": "number" },
+        "price": { "type": "number" },
+        "status": { "type": "string", "enum": ["available", "sold", "pending_approval"] },
+        "description": { "type": "string" },
+        "images": { "type": "array" },
+        "isFeatured": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "source": { "type": "string" },
+        "sellerName": { "type": "string" },
+        "sellerContact": { "type": "string" },
+        "sellerEmail": { "type": "string" }
+      },
+      "required": ["type", "brand", "model", "year", "price", "status"]
+    },
+    "Sale": {
+      "title": "Sale",
+      "description": "Financial record of a vehicle sale",
+      "type": "object",
+      "properties": {
+        "vehicleId": { "type": "string" },
+        "vehicleBrand": { "type": "string" },
+        "vehicleModel": { "type": "string" },
+        "vehicleType": { "type": "string", "enum": ["car", "motorcycle"] },
+        "purchasePrice": { "type": "number" },
+        "salePrice": { "type": "number" },
+        "profit": { "type": "number" },
+        "soldAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["vehicleId", "purchasePrice", "salePrice", "profit", "soldAt"]
+    },
+    "SiteConfig": {
+      "title": "Site Configuration",
+      "description": "Global settings for the website",
+      "type": "object",
+      "properties": {
+        "heroTitle": { "type": "string" },
+        "heroSubtitle": { "type": "string" },
+        "aboutText": { "type": "string" },
+        "whatsapp": { "type": "string" }
+      }
+    }
+  },
+  "firestore": {
+    "vehicles": {
+      "schema": "Vehicle",
+      "description": "Inventory and submissions"
+    },
+    "siteConfig": {
+      "schema": "SiteConfig",
+      "description": "Main settings"
+    },
+    "sales": {
+      "schema": "Sale",
+      "description": "Financial records of sales"
+    }
+  }
+}

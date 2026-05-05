@@ -1,0 +1,73 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 0.1 Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.email == 'jprsmagalhaes@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // 1. Validation Blueprints
+    function isValidVehicle(data) {
+      return data.keys().hasAll(['type', 'brand', 'model', 'year', 'price', 'status'])
+        && data.type in ['car', 'motorcycle']
+        && data.brand is string && data.brand.size() <= 50
+        && data.model is string && data.model.size() <= 100
+        && data.year is int && data.year >= 1900 && data.year <= 2100
+        && data.price is number && data.price >= 0
+        && data.status in ['available', 'sold', 'pending_approval'];
+    }
+
+    // 2. Vehicles
+    match /vehicles/{vehicleId} {
+      // Allow read for public if available/sold, or admin for all
+      allow read: if resource.data.status in ['available', 'sold'] || isAdmin();
+
+      // Allow create: 
+      // - Admins can create immediately
+      // - Others can submit for approval
+      allow create: if (isAdmin() && isValidVehicle(incoming())) || (
+        isValidVehicle(incoming()) && incoming().status == 'pending_approval'
+      );
+
+      // Only admins can update or delete
+      allow update: if isAdmin() && isValidVehicle(incoming());
+      allow delete: if isAdmin();
+    }
+
+    // 3. Site Config
+    match /siteConfig/{configId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // 4. Admins
+    match /admins/{adminId} {
+      allow read: if isSignedIn() && request.auth.uid == adminId;
+      allow write: if false;
+    }
+  }
+}

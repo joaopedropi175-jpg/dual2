@@ -1,0 +1,76 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.email == 'jprsmagalhaes@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    // Validation Blueprint
+    function isValidVehicle(data) {
+      return data.keys().hasAll(['type', 'brand', 'model', 'year', 'price', 'status'])
+        && data.type in ['car', 'motorcycle']
+        && (data.brand is string)
+        && (data.model is string)
+        && (data.year is number)
+        && (data.price is number)
+        && data.status in ['available', 'sold', 'pending_approval', 'pending'];
+    }
+
+    function isValidSale(data) {
+      return data.keys().hasAll(['vehicleId', 'purchasePrice', 'salePrice', 'profit'])
+        && (data.vehicleId is string);
+    }
+
+    // Vehicles collection
+    match /vehicles/{vehicleId} {
+      // Public can read available/sold. Admin can read all.
+      allow read: if resource.data.status in ['available', 'sold'] || isAdmin();
+      
+      // Create: Admin can do anything valid. Public can only submit pending.
+      allow create: if (isAdmin() && isValidVehicle(incoming())) || (
+        isValidVehicle(incoming()) && (incoming().status == 'pending_approval' || incoming().status == 'pending')
+      );
+
+      // Only admins can update or delete
+      allow update: if isAdmin() && isValidVehicle(incoming());
+      allow delete: if isAdmin();
+    }
+
+    // Site Configuration
+    match /siteConfig/{configId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Sales collection
+    match /sales/{saleId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && isValidSale(incoming());
+      allow update: if false; // Sales are records, usually immutable but could change if needed. For now false.
+      allow delete: if isAdmin();
+    }
+
+    // Admin List
+    match /admins/{adminId} {
+      allow read: if isSignedIn() && request.auth.uid == adminId;
+      allow write: if false; 
+    }
+  }
+}
